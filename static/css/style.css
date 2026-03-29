@@ -438,16 +438,26 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 
 .profile-card {
   background: var(--surface); border-radius: var(--radius-lg);
-  padding: 28px 24px; text-align: center;
+  text-align: center;
   box-shadow: var(--shadow-card); border: 1px solid var(--border);
-  position: relative; overflow: hidden;
+  overflow: hidden;
 }
-.profile-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 70px;
-  background: linear-gradient(135deg, var(--indigo-dark), var(--indigo-soft));
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+.profile-banner {
+  height: 80px;
+  background: linear-gradient(135deg, var(--indigo-dark) 0%, var(--indigo-soft) 100%);
 }
-.profile-name { font-size: 17px; font-weight: 700; color: var(--text); position: relative; z-index: 1; padding-top: 36px; margin-bottom: 10px; }
+.profile-avatar-circle {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--indigo-soft));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 800; color: #fff;
+  margin: -32px auto 12px;
+  border: 3px solid var(--surface);
+  box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  position: relative; z-index: 1;
+}
+.profile-name { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 10px; padding: 0 16px; }
+.profile-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 0 16px 20px; }
 .cgpa-hero { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 .cgpa-value { font-size: 36px; font-weight: 800; color: var(--indigo-soft); font-family: var(--mono); letter-spacing: -1px; }
 .cgpa-label { font-size: 11.5px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .5px; margin-top: 2px; }
