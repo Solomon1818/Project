@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}Arrears{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Arrear Tracking</h1>
+    <p class="page-subtitle">Students with marks below 40 (RA grade)</p>
+  </div>
+</div>
+
+<!-- Year Filter -->
+<div class="filter-bar mb20">
+  <div class="year-filters">
+    <a href="{{ url_for('main.arrears') }}" class="year-btn {{ 'active' if not year_filter }}">All ({{ year_counts.all }})</a>
+    <a href="{{ url_for('main.arrears', year='First Year') }}" class="year-btn {{ 'active' if year_filter == 'First Year' }}">I Year ({{ year_counts['First Year'] }})</a>
+    <a href="{{ url_for('main.arrears', year='Second Year') }}" class="year-btn {{ 'active' if year_filter == 'Second Year' }}">II Year ({{ year_counts['Second Year'] }})</a>
+    <a href="{{ url_for('main.arrears', year='Third Year') }}" class="year-btn {{ 'active' if year_filter == 'Third Year' }}">III Year ({{ year_counts['Third Year'] }})</a>
+  </div>
+</div>
+
+{% if arrear_students %}
+<div class="arrear-list">
+  {% for s in arrear_students %}
+  <div class="arrear-card" id="student_{{ s._id }}">
+
+    <!-- Card Header -->
+    <div class="arrear-card-header">
+      <div class="arrear-student-info">
+        <div class="arrear-avatar">{{ s.name[0] }}</div>
+        <div>
+          <div class="arrear-name">{{ s.name }}</div>
+          <div class="arrear-meta">
+            <span class="roll-badge">{{ s.rollno }}</span>
+            <span class="year-pill year-{{ s.year | replace(' ','-') | lower }}">{{ s.year }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="arrear-summary">
+        <div class="arrear-stat"><span class="arrear-stat-val pending-val">{{ s.pending }}</span><span class="arrear-stat-label">Pending</span></div>
+        <div class="arrear-stat"><span class="arrear-stat-val cleared-val">{{ s.cleared }}</span><span class="arrear-stat-label">Cleared</span></div>
+        <div class="arrear-stat"><span class="arrear-stat-val">{{ s.total_arrears }}</span><span class="arrear-stat-label">Total</span></div>
+        <a href="{{ url_for('students.student_detail', student_id=s._id) }}" class="view-btn">View Profile</a>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    {% if s.total_arrears > 0 %}
+    <div class="arrear-progress-wrap">
+      <div class="arrear-progress-bar">
+        <div class="arrear-progress-cleared" style="width:{{ (s.cleared / s.total_arrears * 100)|round|int }}%"></div>
+      </div>
+      <span class="arrear-progress-label">{{ (s.cleared / s.total_arrears * 100)|round|int }}% cleared</span>
+    </div>
+    {% endif %}
+
+    <!-- Arrear subjects table -->
+    <table class="arrear-subjects-table">
+      <thead>
+        <tr>
+          <th>Semester</th>
+          <th>Subject</th>
+          <th class="tc">Orig. Mark</th>
+          <th class="tc">Attempts</th>
+          <th class="tc">Status</th>
+          <th class="tc">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for arrear in s.arrears %}
+        {% set rowId = s._id ~ '_' ~ loop.index %}
+        {% set attempt_list = arrear.attempt_history or [] %}
+
+        <!-- Main arrear row -->
+        <tr id="row_{{ rowId }}" class="arrear-main-row">
+          <td><span class="sem-tag">{{ arrear.sem_label }}</span></td>
+          <td class="td-subject">{{ arrear.subject }}</td>
+          <td class="tc"><span class="mark-num fail-mark">{{ arrear.mark }}</span></td>
+          <td class="tc">
+            <button class="attempts-pill" onclick="toggleHistory('hist_{{ rowId }}')">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              {{ attempt_list|length }} attempt{{ 's' if attempt_list|length != 1 }}
+            </button>
+          </td>
+          <td class="tc">
+            <span class="arrear-status-badge {{ 'cleared-badge' if arrear.cleared else 'pending-badge' }}" id="status_{{ rowId }}">
+              {{ 'Cleared' if arrear.cleared else 'Pending' }}
+            </span>
+          </td>
+          <td class="tc action-btns">
+            <button class="toggle-arrear-btn {{ 'btn-unmark' if arrear.cleared else 'btn-mark' }}"
+                    id="btn_{{ rowId }}"
+                    onclick="toggleArrear('{{ s._id }}','{{ arrear.sem_key }}','{{ arrear.subject }}',{{ 'true' if arrear.cleared else 'false' }},'{{ rowId }}')">
+              {{ 'Mark Pending' if arrear.cleared else 'Mark Cleared' }}
+            </button>
+            <button class="btn-add-attempt" onclick="showAddAttempt('{{ s._id }}','{{ arrear.sem_key }}','{{ arrear.subject }}','{{ rowId }}')">
+              + Attempt
+            </button>
+          </td>
+        </tr>
+
+        <!-- Attempt History sub-row -->
+        <tr id="hist_{{ rowId }}" class="attempt-history-row" style="display:none">
+          <td colspan="6" class="attempt-history-cell">
+            <div class="attempt-history-wrap">
+              <div class="attempt-history-title">
+                Attempt History — {{ arrear.subject }}
+              </div>
+
+              {% if attempt_list %}
+              <table class="attempt-history-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th class="tc">Mark</th>
+                    <th>Cleared Date</th>
+                    <th class="tc">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for att in attempt_list %}
+                  <tr>
+                    <td class="att-num">{{ loop.index }}</td>
+                    <td class="att-date">{{ att.date or '—' }}</td>
+                    <td class="tc"><span class="mark-num {{ 'fail-mark' if att.mark|int < 40 else 'pass-mark' }}">{{ att.mark }}</span></td>
+                    <td class="att-cleared-date">
+                      {% if att.cleared_date %}
+                        <span class="cleared-date-pill">
+                          <svg viewBox="0 0 24 24" style="width:11px;height:11px"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                          {{ att.cleared_date }}
+                        </span>
+                      {% else %}
+                        <span class="no-date">—</span>
+                      {% endif %}
+                    </td>
+                    <td class="tc">
+                      <button class="btn-delete-attempt"
+                              onclick="deleteAttempt('{{ s._id }}','{{ arrear.sem_key }}','{{ arrear.subject }}',{{ loop.index0 }},'{{ rowId }}')">
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              {% else %}
+              <div class="no-attempts-msg">No attempts recorded yet. Click <strong>+ Attempt</strong> to add one.</div>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+
+        <!-- Add Attempt inline form (hidden) -->
+        <tr id="add_{{ rowId }}" class="add-attempt-row" style="display:none">
+          <td colspan="6" class="add-attempt-cell">
+            <div class="add-attempt-form">
+              <div class="add-attempt-title">Add Attempt — {{ arrear.subject }}</div>
+              <div class="add-attempt-fields">
+                <div class="add-field">
+                  <label>Attempt Date</label>
+                  <div class="month-year-wrap">
+                    <select id="att_date_month_{{ rowId }}" class="add-input month-select">
+                      <option value="">Month</option>
+                      <option value="Jan">Jan</option><option value="Feb">Feb</option>
+                      <option value="Mar">Mar</option><option value="Apr">Apr</option>
+                      <option value="May">May</option><option value="Jun">Jun</option>
+                      <option value="Jul">Jul</option><option value="Aug">Aug</option>
+                      <option value="Sep">Sep</option><option value="Oct">Oct</option>
+                      <option value="Nov">Nov</option><option value="Dec">Dec</option>
+                    </select>
+                    <select id="att_date_year_{{ rowId }}" class="add-input year-select">
+                      <option value="">Year</option>
+                      {% for y in range(2020, 2031) %}
+                      <option value="{{ y }}">{{ y }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <div class="add-field">
+                  <label>Mark Scored</label>
+                  <input type="number" id="att_mark_{{ rowId }}" class="add-input" min="0" max="100" placeholder="0–100" />
+                </div>
+                <div class="add-field">
+                  <label>Cleared Date <span class="field-hint">(if passed)</span></label>
+                  <div class="month-year-wrap">
+                    <select id="att_cleared_month_{{ rowId }}" class="add-input month-select">
+                      <option value="">Month</option>
+                      <option value="Jan">Jan</option><option value="Feb">Feb</option>
+                      <option value="Mar">Mar</option><option value="Apr">Apr</option>
+                      <option value="May">May</option><option value="Jun">Jun</option>
+                      <option value="Jul">Jul</option><option value="Aug">Aug</option>
+                      <option value="Sep">Sep</option><option value="Oct">Oct</option>
+                      <option value="Nov">Nov</option><option value="Dec">Dec</option>
+                    </select>
+                    <select id="att_cleared_year_{{ rowId }}" class="add-input year-select">
+                      <option value="">Year</option>
+                      {% for y in range(2020, 2031) %}
+                      <option value="{{ y }}">{{ y }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="add-attempt-actions">
+                <button class="btn-primary" onclick="saveAttempt('{{ s._id }}','{{ arrear.sem_key }}','{{ arrear.subject }}','{{ rowId }}')">Save Attempt</button>
+                <button class="btn-secondary" onclick="hideAddAttempt('{{ rowId }}')">Cancel</button>
+              </div>
+            </div>
+          </td>
+        </tr>
+
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="empty-state">
+  <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+  <p>No arrears found{% if year_filter %} for {{ year_filter }}{% endif %}. All students are clear!</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleHistory(id) {
+  const row = document.getElementById(id);
+  if (!row) return;
+  row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+}
+
+function showAddAttempt(studentId, semKey, subject, rowId) {
+  // Hide all other add forms
+  document.querySelectorAll('.add-attempt-row').forEach(r => r.style.display = 'none');
+  const row = document.getElementById('add_' + rowId);
+  if (row) {
+    row.style.display = 'table-row';
+
+  }
+}
+
+function hideAddAttempt(rowId) {
+  const row = document.getElementById('add_' + rowId);
+  if (row) row.style.display = 'none';
+}
+
+async function saveAttempt(studentId, semKey, subject, rowId) {
+  const dateMonth    = document.getElementById('att_date_month_' + rowId)?.value || '';
+  const dateYear     = document.getElementById('att_date_year_' + rowId)?.value || '';
+  const date         = (dateMonth && dateYear) ? dateMonth + ' ' + dateYear : '';
+  const mark         = document.getElementById('att_mark_' + rowId)?.value || '';
+  const clearedMonth = document.getElementById('att_cleared_month_' + rowId)?.value || '';
+  const clearedYear  = document.getElementById('att_cleared_year_' + rowId)?.value || '';
+  const clearedDate  = (clearedMonth && clearedYear) ? clearedMonth + ' ' + clearedYear : '';
+
+  if (!dateMonth || !dateYear || mark === '') {
+    alert('Please select the attempt month, year and mark.');
+    return;
+  }
+
+  const res = await fetch(`/students/${studentId}/arrear/attempt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sem_key: semKey, subject, date, mark: parseInt(mark), cleared_date: clearedDate })
+  });
+
+  if (res.ok) {
+    location.reload();
+  } else {
+    alert('Failed to save attempt. Please try again.');
+  }
+}
+
+async function deleteAttempt(studentId, semKey, subject, index, rowId) {
+  if (!confirm('Delete this attempt record?')) return;
+  const res = await fetch(`/students/${studentId}/arrear/attempt/delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sem_key: semKey, subject, index })
+  });
+  if (res.ok) location.reload();
+}
+
+async function toggleArrear(studentId, semKey, subject, currentlyCleared, rowId) {
+  const newCleared = !currentlyCleared;
+  const res = await fetch('/arrears/toggle', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ student_id: studentId, sem_key: semKey, subject, cleared: newCleared })
+  });
+  if (res.ok) {
+    const statusEl = document.getElementById('status_' + rowId);
+    const btnEl    = document.getElementById('btn_' + rowId);
+    if (newCleared) {
+      statusEl.textContent = 'Cleared'; statusEl.className = 'arrear-status-badge cleared-badge';
+      btnEl.textContent = 'Mark Pending'; btnEl.className = 'toggle-arrear-btn btn-unmark';
+      btnEl.setAttribute('onclick', `toggleArrear('${studentId}','${semKey}','${subject}',true,'${rowId}')`);
+    } else {
+      statusEl.textContent = 'Pending'; statusEl.className = 'arrear-status-badge pending-badge';
+      btnEl.textContent = 'Mark Cleared'; btnEl.className = 'toggle-arrear-btn btn-mark';
+      btnEl.setAttribute('onclick', `toggleArrear('${studentId}','${semKey}','${subject}',false,'${rowId}')`);
+    }
+    setTimeout(() => location.reload(), 500);
+  }
+}
+</script>
+{% endblock %}

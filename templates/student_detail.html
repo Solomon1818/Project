@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  {% if not current_user.is_student %}
+  <a href="{{ url_for('students.students') }}" class="back-link">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg> Back to Students
+  </a>
+  {% else %}
+  <div>
+    <h1 class="page-title">My Academic Profile</h1>
+    <p class="page-subtitle">View your marks, GPA, and attendance</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="detail-layout">
+
+  <!-- ── LEFT COLUMN ── -->
+  <div class="detail-left">
+
+    <!-- Profile Card -->
+    <div class="profile-card">
+      <h2 class="profile-name">{{ student.name }}</h2>
+      <span class="roll-badge large">{{ student.rollno }}</span>
+      <span class="year-pill year-{{ student.year | replace(' ', '-') | lower }} mt8">{{ student.year }}</span>
+      <span class="course-tag">{{ student.course }}</span>
+      {% if cgpa %}
+      <div class="cgpa-hero">
+        <div class="cgpa-value">{{ "%.2f"|format(cgpa) }}</div>
+        <div class="cgpa-label">Overall CGPA</div>
+        <div class="cgpa-bar-wrap"><div class="cgpa-bar" style="width:{{ (cgpa/10*100)|round|int }}%"></div></div>
+        <div class="cgpa-scale">0 — 10</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Personal Details -->
+    <div class="info-card">
+      <h3>Personal Details</h3>
+      <div class="info-rows">
+        {% macro row(label, value) %}{% if value and value != '' %}<div class="info-row"><span class="info-label">{{ label }}</span><span class="info-value">{{ value }}</span></div>{% endif %}{% endmacro %}
+        {{ row("Date of Birth",     student.dateOfBirth) }}
+        {{ row("Gender",            student.gender) }}
+        {{ row("Religion",          student.religion) }}
+        {{ row("Community",         student.community) }}
+        {{ row("Sub Caste",         student.subCaste) }}
+        {{ row("Phone",             student.phone) }}
+        {{ row("Email",             student.email) }}
+        {{ row("Aadhar No",         student.aadharNo) }}
+        {{ row("Address",           student.permanentAddress) }}
+        {{ row("Hostel Student",    student.hostelStudent) }}
+        {{ row("Disability",        student.disability) }}
+        {{ row("Bus / Train Pass",  student.busPassOrTrainConcession) }}
+        {{ row("Special Talents",   student.specialTalents) }}
+        {{ row("NSS / NCC / PED",   student.nssNccPed) }}
+        {{ row("Part IV Activities",student.partIVActivities) }}
+        {{ row("Family Background", student.familyBackground) }}
+      </div>
+    </div>
+
+    <!-- Academic Background -->
+    <div class="info-card">
+      <h3>Academic Background</h3>
+      <div class="info-rows">
+        {{ row("Major",                     student.major) }}
+        {{ row("Medium & Shift",            student.mediumAndShift) }}
+        {{ row("Last Institution",          student.lastStudiedInstitution) }}
+        {{ row("Plus 2 Stream",             student.plus2Stream) }}
+        {{ row("Plus 2 Total Marks",        student.plus2TotalMarks) }}
+        {{ row("10th Reg No",               student.tenthRegNo) }}
+        {{ row("12th Reg No",               student.twelfthRegNo) }}
+        {{ row("Govt School (6–12)",        student.governmentSchool6to12) }}
+        {{ row("First Generation Learner",  student.firstGenerationLearner) }}
+        {{ row("Date of Admission",         student.dateOfAdmission) }}
+        {{ row("Date of TC",                student.dateOfTC) }}
+        {{ row("TC Identification Mark",    student.tcIdentificationMark) }}
+        {{ row("EMIS No",                   student.emisNo) }}
+        {{ row("UMIS",                      student.umis) }}
+        {{ row("Online Community Cert No",  student.onlineCommunityCertificateNo) }}
+        {{ row("Fees Concession",           student.feesConcessionOrScholarship) }}
+      </div>
+    </div>
+
+    <!-- Family Details -->
+    <div class="info-card">
+      <h3>Family Details</h3>
+      <div class="info-rows">
+        {{ row("Parent / Guardian",       student.parentGuardianName) }}
+        {{ row("Occupation & Income",     student.occupationAndAnnualIncome) }}
+      </div>
+    </div>
+
+    <!-- Bank Details -->
+    {% set bank = student.get('bankDetails', {}) %}
+    {% if bank %}
+    <div class="info-card">
+      <h3>Bank Details</h3>
+      <div class="info-rows">
+        {{ row("Account No",  bank.get('accountNo')) }}
+        {{ row("IFSC Code",   bank.get('ifscCode')) }}
+        {{ row("MICR No",     bank.get('imcrNo')) }}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <!-- ── RIGHT COLUMN ── -->
+  <div class="detail-right">
+
+    <!-- Attendance Card -->
+    <div class="attendance-card">
+      <div class="attendance-header">
+        <h3>Attendance — Semester wise</h3>
+        {% if not current_user.is_student %}
+        <button class="btn-edit-att" id="editAttBtn" onclick="toggleAttEdit()">
+          <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Edit
+        </button>
+        {% endif %}
+      </div>
+
+      <div class="att-grid" id="attView">
+        {% set attendance = student.get('attendance', {}) %}
+        {% set sem_labels = ['Semester 1','Semester 2','Semester 3','Semester 4','Semester 5','Semester 6'] %}
+        {% set sem_keys   = ['sem1','sem2','sem3','sem4','sem5','sem6'] %}
+        {% for i in range(6) %}
+          {% set pct = attendance.get(sem_keys[i]) %}
+          <div class="att-sem-block">
+            <div class="att-sem-label">{{ sem_labels[i] }}</div>
+            {% if pct is not none %}
+              {% set pct_f = pct | float %}
+              <div class="att-pct {{ 'att-good' if pct_f >= 75 else 'att-low' }}">{{ "%.1f"|format(pct_f) }}%</div>
+              <div class="att-bar-wrap">
+                <div class="att-bar {{ 'att-bar-good' if pct_f >= 75 else 'att-bar-low' }}" style="width:{{ [pct_f, 100]|min|round|int }}%"></div>
+              </div>
+              <div class="att-status {{ 'att-ok-text' if pct_f >= 75 else 'att-warn-text' }}">
+                {{ 'Good' if pct_f >= 75 else 'Below 75%' }}
+              </div>
+            {% else %}
+              <div class="att-pct att-na">—</div>
+              <div class="att-bar-wrap"><div class="att-bar" style="width:0%"></div></div>
+              <div class="att-status att-na-text">Not entered</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Edit Form (hidden by default, staff only) -->
+      {% if not current_user.is_student %}
+      <div class="att-edit-form" id="attEditForm" style="display:none">
+        <div class="att-edit-grid">
+          {% for i in range(6) %}
+            {% set pct = attendance.get(sem_keys[i]) %}
+            <div class="att-edit-row">
+              <label>{{ sem_labels[i] }}</label>
+              <div class="att-input-wrap">
+                <input type="number" class="att-input" id="att_{{ sem_keys[i] }}"
+                  min="0" max="100" step="0.1"
+                  value="{{ '%.1f'|format(pct|float) if pct is not none else '' }}"
+                  placeholder="0 – 100"/>
+                <span class="att-pct-sign">%</span>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="att-edit-actions">
+          <button class="btn-primary" onclick="saveAttendance()">Save Attendance</button>
+          <button class="btn-secondary" onclick="toggleAttEdit()">Cancel</button>
+        </div>
+        <div id="attMsg" class="att-msg" style="display:none"></div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- GPA Strip -->
+    {% if enriched %}
+    <div class="gpa-strip-card">
+      <div class="gpa-strip-title">Semester GPA Overview</div>
+      <div class="gpa-strip">
+        {% set ns = namespace(idx=1) %}
+        {% for sem_key in ['sem1','sem2','sem3','sem4','sem5','sem6'] %}
+          {% set sem = enriched.get(sem_key) %}
+          {% if sem %}
+          <div class="gpa-chip {{ 'gpa-chip--active' if ns.idx == 1 }}" data-target="{{ sem_key }}" style="cursor:pointer">
+            <div class="gpa-chip-label">Sem {{ ns.idx }}</div>
+            {% if sem.gpa %}
+              <div class="gpa-chip-val">{{ "%.2f"|format(sem.gpa) }}</div>
+              <div class="gpa-chip-bar"><div class="gpa-chip-fill" style="width:{{ (sem.gpa/10*100)|round|int }}%"></div></div>
+            {% else %}
+              <div class="gpa-chip-val na">N/A</div>
+            {% endif %}
+          </div>
+          {% set ns.idx = ns.idx + 1 %}
+          {% endif %}
+        {% endfor %}
+        {% if cgpa %}
+        <div class="gpa-chip gpa-chip--cgpa">
+          <div class="gpa-chip-label">CGPA</div>
+          <div class="gpa-chip-val cgpa-accent">{{ "%.2f"|format(cgpa) }}</div>
+          <div class="gpa-chip-bar"><div class="gpa-chip-fill cgpa-fill" style="width:{{ (cgpa/10*100)|round|int }}%"></div></div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Marks Card -->
+    <div class="marks-card">
+      <div class="marks-card-header"><h3>Semester Marks</h3></div>
+      <div class="sem-tabs">
+        {% set ns2 = namespace(first=true, idx=1) %}
+        {% for sem_key in ['sem1','sem2','sem3','sem4','sem5','sem6'] %}
+          {% if enriched.get(sem_key) %}
+          <button class="sem-tab {{ 'active' if ns2.first }}" data-sem="{{ sem_key }}">Sem {{ ns2.idx }}</button>
+          {% set ns2.first = false %}
+          {% set ns2.idx = ns2.idx + 1 %}
+          {% endif %}
+        {% endfor %}
+      </div>
+
+      {% set ns3 = namespace(first=true) %}
+      {% for sem_key in ['sem1','sem2','sem3','sem4','sem5','sem6'] %}
+        {% set sem = enriched.get(sem_key) %}
+        {% if sem %}
+        <div class="sem-panel {{ 'active' if ns3.first }}" id="{{ sem_key }}">
+          {% set ns3.first = false %}
+          <table class="marks-table">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th class="tc">Credits</th>
+                <th class="tc">Mark</th>
+                <th class="tc">Grade Pt</th>
+                <th class="tc">Grade</th>
+                <th class="tc">Result</th>
+                <th class="tc">Attempts</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in sem.subjects %}
+              <tr>
+                <td class="td-subject">{{ item.subject }}</td>
+                <td class="tc text-muted">{{ item.get('credit', 3) }}</td>
+                <td class="tc">
+                  {% if item.mark == 'Not provided' %}<span class="mark-na">N/A</span>
+                  {% else %}<span class="mark-num">{{ item.mark }}</span>{% endif %}
+                </td>
+                <td class="tc">
+                  {% if item.grade_point is not none %}<span class="gp-num">{{ "%.1f"|format(item.grade_point) }}</span>
+                  {% else %}<span class="mark-na">—</span>{% endif %}
+                </td>
+                <td class="tc">
+                  {% if item.letter_grade %}
+                    <span class="grade-badge grade-{{ item.letter_grade | replace('+','plus') | lower }}">{{ item.letter_grade }}</span>
+                  {% else %}<span class="mark-na">—</span>{% endif %}
+                </td>
+                <td class="tc">
+                  {% if item.mark == 'Not provided' %}<span class="status-badge na">Pending</span>
+                  {% elif item.letter_grade == 'RA' %}<span class="status-badge fail">Re-appear</span>
+                  {% else %}<span class="status-badge pass">Pass</span>{% endif %}
+                </td>
+                <td class="tc">
+                  {% if item.letter_grade == 'RA' %}
+                    {% set att = item.get('arrear_attempts', 0) %}
+                    {% set clr = item.get('arrear_cleared', item.get('cleared', False)) %}
+                    <div class="arrear-attempts-cell">
+                      <span class="attempts-badge {{ 'attempts-cleared' if clr else 'attempts-pending' }}">
+                        {{ att }} attempt{{ 's' if att != 1 }}
+                      </span>
+                      {% if clr %}<span class="cleared-tick">✓ Cleared</span>{% endif %}
+                    </div>
+                  {% else %}
+                    <span class="mark-na">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="sem-gpa-footer">
+            <div class="sem-gpa-block">
+              <span class="sem-gpa-label">Semester GPA</span>
+              {% if sem.gpa %}
+                <span class="sem-gpa-value">{{ "%.2f"|format(sem.gpa) }}</span>
+                <div class="sem-gpa-bar-wrap"><div class="sem-gpa-bar" style="width:{{ (sem.gpa/10*100)|round|int }}%"></div></div>
+              {% else %}
+                <span class="sem-gpa-value na">Not available</span>
+              {% endif %}
+            </div>
+            {% if cgpa %}
+            <div class="sem-gpa-block">
+              <span class="sem-gpa-label">Cumulative CGPA</span>
+              <span class="sem-gpa-value cgpa-accent">{{ "%.2f"|format(cgpa) }}</span>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const studentId = "{{ student._id }}";
+const semKeys = ['sem1','sem2','sem3','sem4','sem5','sem6'];
+
+function toggleAttEdit() {
+  const view = document.getElementById('attView');
+  const form = document.getElementById('attEditForm');
+  const btn  = document.getElementById('editAttBtn');
+  const editing = form.style.display === 'none';
+  view.style.display = editing ? 'none' : 'grid';
+  form.style.display = editing ? 'block' : 'none';
+  btn.textContent = editing ? 'Cancel' : 'Edit';
+  document.getElementById('attMsg').style.display = 'none';
+}
+
+async function saveAttendance() {
+  const attendance = {};
+  semKeys.forEach(key => {
+    const val = document.getElementById('att_' + key).value;
+    if (val !== '') attendance[key] = parseFloat(val);
+  });
+
+  const res = await fetch(`/students/${studentId}/attendance`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attendance })
+  });
+
+  const msg = document.getElementById('attMsg');
+  if (res.ok) {
+    msg.textContent = 'Attendance saved successfully!';
+    msg.className = 'att-msg att-msg-ok';
+    msg.style.display = 'block';
+    setTimeout(() => location.reload(), 1000);
+  } else {
+    msg.textContent = 'Failed to save. Please try again.';
+    msg.className = 'att-msg att-msg-err';
+    msg.style.display = 'block';
+  }
+}
+
+// Sem tab switching
+document.querySelectorAll('.sem-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.sem-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.sem-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.gpa-chip[data-target]').forEach(c => c.classList.remove('gpa-chip--active'));
+    tab.classList.add('active');
+    const semKey = tab.dataset.sem;
+    document.getElementById(semKey).classList.add('active');
+    const chip = document.querySelector(`.gpa-chip[data-target="${semKey}"]`);
+    if (chip) chip.classList.add('gpa-chip--active');
+  });
+});
+
+document.querySelectorAll('.gpa-chip[data-target]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const tab = document.querySelector(`.sem-tab[data-sem="${chip.dataset.target}"]`);
+    if (tab) tab.click();
+  });
+});
+</script>
+{% endblock %}
